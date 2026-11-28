@@ -1,0 +1,305 @@
+package com.sebafoundation.blood
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import org.json.JSONObject
+
+@Composable
+fun AdminHome(go: (String) -> Unit) {
+    val (fx, reload) = rememberFetch(Session.token) { Api.get("admin_dashboard", auth = true).getJSONObject("counts") }
+    Screen("অ্যাডমিন প্যানেল", actions = { LogoutAction() }) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("স্বাগতম, ${Session.name}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            FxView(fx, reload) { c ->
+                val stats = listOf(
+                    Triple("ডোনার", "donors", "a_list/donors"), Triple("অপেক্ষমাণ আবেদন", "pending_requests", "a_list/requests"),
+                    Triple("অনুমোদিত আবেদন", "approved_requests", "a_list/requests"), Triple("ভলান্টিয়ার", "volunteers", "a_list/volunteers"),
+                    Triple("ক্যাম্পেইন", "campaigns", "a_list/campaigns"), Triple("বার্তা", "messages", "a_list/messages")
+                )
+                stats.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (label, key, route) ->
+                            StatCard(label, c.str(key).ifEmpty { "—" }, Modifier.weight(1f)) { go(route) }
+                        }
+                    }
+                }
+            }
+            MenuItem("ডোনার") { go("a_list/donors") }
+            MenuItem("রক্তের আবেদন") { go("a_list/requests") }
+            MenuItem("ভলান্টিয়ার") { go("a_list/volunteers") }
+            MenuItem("ক্যাম্পেইন") { go("a_list/campaigns") }
+            MenuItem("অনুদান") { go("a_list/donations") }
+            MenuItem("যোগাযোগের বার্তা") { go("a_list/messages") }
+            MenuItem("গ্যালারি") { go("a_list/gallery") }
+        }
+    }
+}
+
+@Composable
+fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val action = mapOf(
+        "donors" to "admin_donors_list", "requests" to "admin_requests_list", "volunteers" to "admin_volunteers_list",
+        "campaigns" to "admin_campaigns_list", "donations" to "admin_donations_list",
+        "messages" to "admin_messages_list", "gallery" to "admin_gallery_list"
+    )[kind] ?: "admin_donors_list"
+    val title = mapOf("donors" to "ডোনার", "requests" to "রক্তের আবেদন", "volunteers" to "ভলান্টিয়ার", "campaigns" to "ক্যাম্পেইন",
+        "donations" to "অনুদান", "messages" to "বার্তা", "gallery" to "গ্যালারি")[kind] ?: ""
+    val loader = rememberLoader(action, auth = true)
+    Screen(title, onBack, actions = { TextButton(onClick = { loader.refresh() }) { Text("রিফ্রেশ", color = Color.White) } }) { pad ->
+        Box(Modifier.padding(pad)) {
+            PagedList(loader) { r ->
+                val id = r.optInt("id")
+                val openable = kind in setOf("donors", "requests", "volunteers", "campaigns")
+                Card(Modifier.fillMaxWidth().then(if (openable) Modifier.clickableCard { onOpen("a_${kind.dropLast(1)}/$id") } else Modifier)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        when (kind) {
+                            "donors" -> {
+                                BloodBadge(r.str("blood_group"))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("name"), fontWeight = FontWeight.Bold)
+                                    Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 13.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Tag(if (r.flag("verified")) "যাচাইকৃত" else "যাচাই বাকি", statusColor(if (r.flag("verified")) "approved" else "pending"))
+                                        if (!r.flag("available")) Tag("অপ্রস্তুত", Color.Gray)
+                                    }
+                                }
+                            }
+                            "requests" -> {
+                                BloodBadge(r.str("blood_group"))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("patient_name"), fontWeight = FontWeight.Bold)
+                                    Text("${r.str("hospital")} • ${r.str("needed_date")} • ${r.str("units")} ব্যাগ", fontSize = 13.sp)
+                                }
+                                Tag(bn(r.str("status")), statusColor(r.str("status")))
+                            }
+                            "volunteers" -> {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("name"), fontWeight = FontWeight.Bold)
+                                    Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 13.sp)
+                                }
+                                Tag(bn(r.str("status")), statusColor(r.str("status")))
+                            }
+                            "campaigns" -> {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("title"), fontWeight = FontWeight.Bold)
+                                    Text("${r.str("event_date")} • ${r.str("location")}", fontSize = 13.sp)
+                                }
+                                Tag(bn(r.str("status")), statusColor(r.str("status")))
+                            }
+                            "donations" -> {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("donor_name"), fontWeight = FontWeight.Bold)
+                                    Text("৳${r.str("amount")} • ${r.str("payment_method")} • ${r.str("transaction_id")}", fontSize = 13.sp)
+                                    Text(r.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                                }
+                                Tag(bn(r.str("status")), statusColor(r.str("status")))
+                            }
+                            "messages" -> {
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.str("subject"), fontWeight = FontWeight.Bold)
+                                    Text("${r.str("name")} • ${r.str("phone")} • ${r.str("email")}", fontSize = 13.sp)
+                                    Text(r.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                                }
+                                if (r.flag("is_important")) Tag("গুরুত্বপূর্ণ", Red)
+                            }
+                            else -> Column {
+                                mediaUrl(r.str("image_path"))?.let { AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Crop) }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(r.str("caption"), Modifier.weight(1f))
+                                    Tag(bn(r.str("status")), statusColor(r.str("status")))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusButtons(options: List<Pair<String, String>>, current: String, onPick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (value, label) ->
+                    OutlinedButton(onClick = { onPick(value) }, enabled = value != current, modifier = Modifier.weight(1f)) { Text(label) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminDonorDetail(id: Int, onBack: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val (fx, reload) = rememberFetch(id) { Api.get("admin_donor_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
+    Screen("ডোনারের তথ্য", onBack) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FxView(fx, reload) { data ->
+                val d = data.getJSONObject("donor")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(mediaUrl(d.str("donor_photo").ifEmpty { d.str("user_photo") }), 64.dp)
+                    Column(Modifier.weight(1f)) { Text(d.str("name"), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    BloodBadge(d.str("blood_group"), 52.dp)
+                }
+                if (d.str("phone").isNotEmpty()) Button(onClick = { dial(ctx, d.str("phone")) }, modifier = Modifier.fillMaxWidth()) { Text("কল করুন: ${d.str("phone")}") }
+                KeyValueCard(d, setOf("name", "donor_photo", "user_photo", "blood_group", "available", "verified"))
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("যাচাইকৃত ডোনার", Modifier.weight(1f))
+                            Switch(d.flag("verified"), { v -> scope.runAction(ctx, "admin_donor_set_flags", JSONObject().put("id", id).put("field", "verified").put("value", if (v) 1 else 0)) { reload() } })
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("রক্তদানে প্রস্তুত", Modifier.weight(1f))
+                            Switch(d.flag("available"), { v -> scope.runAction(ctx, "admin_donor_set_flags", JSONObject().put("id", id).put("field", "available").put("value", if (v) 1 else 0)) { reload() } })
+                        }
+                    }
+                }
+                SectionTitle("রক্তদানের ইতিহাস")
+                val hist = data.optJSONArray("donation_history").objs()
+                if (hist.isEmpty()) Text("কোনো রক্তদান নেই", color = Color.Gray)
+                hist.forEach { h ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${h.str("donation_date")} • ${h.str("units")} ব্যাগ", Modifier.weight(1f))
+                            Tag(bn(h.str("status")), statusColor(h.str("status")))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminRequestDetail(id: Int, onBack: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val (fx, reload) = rememberFetch(id) { Api.get("admin_request_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var reason by remember { mutableStateOf("") }
+    var showAssign by remember { mutableStateOf(false) }
+    Screen("রক্তের আবেদন", onBack) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FxView(fx, reload) { data ->
+                val r = data.getJSONObject("request")
+                KeyValueCard(r)
+                SectionTitle("অবস্থা পরিবর্তন")
+                StatusButtons(listOf("approved" to "অনুমোদন", "rejected" to "প্রত্যাখ্যান", "cancelled" to "বাতিল", "completed" to "সম্পন্ন"), r.str("status")) { pending = it }
+                SectionTitle("নির্ধারিত ডোনার")
+                if (r.str("status") == "approved") Button(onClick = { showAssign = true }, modifier = Modifier.fillMaxWidth()) { Text("ডোনার Assign করুন") }
+                else Text("ডোনার Assign করতে আগে আবেদনটি অনুমোদন করুন।", fontSize = 12.sp, color = Color.Gray)
+                val asg = data.optJSONArray("assignments").objs()
+                if (asg.isEmpty()) Text("এখনো কোনো ডোনার নির্ধারণ করা হয়নি", color = Color.Gray)
+                asg.forEach { a ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BloodBadge(a.str("blood_group"), 38.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(a.str("name"), fontWeight = FontWeight.Bold)
+                                Text("${a.str("phone")} • ${a.str("upazila")}, ${a.str("district")}", fontSize = 12.sp)
+                            }
+                            Tag(bn(a.str("status")), statusColor(a.str("status")))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showAssign) AssignDonorDialog(id, { showAssign = false }, { reload() })
+    pending?.let { st ->
+        AlertDialog(
+            onDismissRequest = { pending = null }, title = { Text("অবস্থা: ${bn(st)}") },
+            text = {
+                if (st == "rejected") OutlinedTextField(reason, { reason = it }, label = { Text("প্রত্যাখ্যানের কারণ") })
+                else Text("আবেদনের অবস্থা '${bn(st)}' করবেন?")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val body = JSONObject().put("id", id).put("status", st).put("rejection_reason", reason)
+                    scope.runAction(ctx, "admin_request_set_status", body) { reload() }
+                    pending = null
+                }) { Text("নিশ্চিত") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("বাতিল") } }
+        )
+    }
+}
+
+@Composable
+fun AdminVolunteerDetail(id: Int, onBack: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val (fx, reload) = rememberFetch(id) { Api.get("admin_volunteer_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
+    var pending by remember { mutableStateOf<String?>(null) }
+    Screen("ভলান্টিয়ার", onBack) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FxView(fx, reload) { v ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(mediaUrl(v.str("photo")), 64.dp)
+                    Text(v.str("name"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                if (v.str("phone").isNotEmpty()) Button(onClick = { dial(ctx, v.str("phone")) }, modifier = Modifier.fillMaxWidth()) { Text("কল করুন: ${v.str("phone")}") }
+                KeyValueCard(v, setOf("name", "photo"))
+                SectionTitle("অবস্থা পরিবর্তন")
+                StatusButtons(listOf("approved" to "অনুমোদন", "rejected" to "প্রত্যাখ্যান", "pending" to "অপেক্ষমাণ"), v.str("status")) { pending = it }
+            }
+        }
+    }
+    pending?.let { st ->
+        ConfirmDialog("নিশ্চিত করুন", "ভলান্টিয়ারের অবস্থা '${bn(st)}' করবেন?",
+            { scope.runAction(ctx, "admin_volunteer_set_status", JSONObject().put("id", id).put("status", st)) { reload() } },
+            { pending = null })
+    }
+}
+
+@Composable
+fun AdminCampaignDetail(id: Int, onBack: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val (fx, reload) = rememberFetch(id) { Api.get("admin_campaign_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
+    var pending by remember { mutableStateOf<String?>(null) }
+    Screen("ক্যাম্পেইন", onBack) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FxView(fx, reload) { data ->
+                val c = data.getJSONObject("campaign")
+                mediaUrl(c.str("image"))?.let { AsyncImage(it, null, Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop) }
+                KeyValueCard(c, setOf("image"))
+                SectionTitle("অবস্থা পরিবর্তন")
+                StatusButtons(listOf("draft" to "খসড়া", "published" to "প্রকাশ", "completed" to "সম্পন্ন", "cancelled" to "বাতিল"), c.str("status")) { pending = it }
+                SectionTitle("নিবন্ধন (সর্বশেষ ১০০)")
+                val regs = data.optJSONArray("registrations").objs()
+                if (regs.isEmpty()) Text("কোনো নিবন্ধন নেই", color = Color.Gray)
+                regs.forEach { g ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (g.str("blood_group").isNotEmpty()) BloodBadge(g.str("blood_group"), 38.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(g.str("full_name"), fontWeight = FontWeight.Bold)
+                                Text("${g.str("phone")} • ${g.str("upazila")}, ${g.str("district")}", fontSize = 12.sp)
+                            }
+                            TextButton(onClick = { dial(ctx, g.str("phone")) }) { Text("কল") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pending?.let { st ->
+        ConfirmDialog("নিশ্চিত করুন", "ক্যাম্পেইনের অবস্থা '${bn(st)}' করবেন?",
+            { scope.runAction(ctx, "admin_campaign_set_status", JSONObject().put("id", id).put("status", st)) { reload() } },
+            { pending = null })
+    }
+}
