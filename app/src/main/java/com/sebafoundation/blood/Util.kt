@@ -9,6 +9,8 @@ import org.json.JSONObject
 
 val BLOOD_GROUPS = listOf("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-")
 
+fun bnum(v: Any?): String = (v?.toString() ?: "").map { c -> if (c in '0'..'9') '০' + (c - '0') else c }.joinToString("")
+
 fun JSONObject.str(k: String): String = if (isNull(k)) "" else optString(k, "")
 fun JSONObject.flag(k: String): Boolean = str(k).let { it == "1" || it.equals("true", true) }
 fun JSONArray?.objs(): List<JSONObject> =
@@ -19,7 +21,10 @@ fun mediaUrl(path: String?): String? {
     if (p.isEmpty() || p == "null") return null
     if (p.startsWith("http", true)) return p
     val clean = p.replace("\\", "/").trimStart('/')
-    return Api.BASE + "/" + clean.split("/").joinToString("/") { Uri.encode(it) }
+    val parts = clean.split("?", limit = 2)
+    // ওয়েবের img() এর মতো: admin/ বা assets/ দিয়ে শুরু না হলে admin/ বসে (যেমন ক্যাম্পেইনের uploads/campaigns/...)
+    val rooted = if (parts[0].startsWith("admin/") || parts[0].startsWith("assets/")) parts[0] else "admin/" + parts[0]
+    return Api.BASE + "/" + rooted.split("/").joinToString("/") { Uri.encode(it) } + (if (parts.size > 1) "?" + parts[1] else "")
 }
 
 fun toast(ctx: Context, m: String) = Toast.makeText(ctx, m, Toast.LENGTH_LONG).show()

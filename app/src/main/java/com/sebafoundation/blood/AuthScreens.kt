@@ -30,7 +30,7 @@ fun LoginScreen(onBack: () -> Unit, onDone: () -> Unit, onForgot: () -> Unit, on
                     try {
                         val r = Api.post("login", JSONObject().put("identifier", id.trim()).put("password", pw).put("device_name", Build.MODEL ?: "Android"))
                         val u = r.getJSONObject("user")
-                        Session.save(r.getString("access_token"), "member", u.str("role"), u.str("name"))
+                        Session.save(r.getString("access_token"), "member", u.str("role"), u.str("name"), u.str("admin_level"))
                         onDone()
                     } catch (e: Exception) { err = e.message }
                     busy = false

@@ -1,5 +1,7 @@
 package com.sebafoundation.blood
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +16,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
@@ -43,6 +49,11 @@ fun AdminHome(go: (String) -> Unit) {
             MenuItem("অনুদান") { go("a_list/donations") }
             MenuItem("যোগাযোগের বার্তা") { go("a_list/messages") }
             MenuItem("গ্যালারি") { go("a_list/gallery") }
+            MenuItem("ক্যাম্পেইন নিবন্ধন") { go("a_regs/0") }
+            MenuItem("ডিজিটাল আইডি কার্ড") { go("a_idcards") }
+            MenuItem("সার্টিফিকেট") { go("a_certs") }
+            MenuItem("রিপোর্ট") { go("a_reports") }
+            if (Session.isSuper) MenuItem("ভিজিটর রিপোর্ট") { go("a_visitors") }
         }
     }
 }
@@ -57,11 +68,34 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
     val title = mapOf("donors" to "ডোনার", "requests" to "রক্তের আবেদন", "volunteers" to "ভলান্টিয়ার", "campaigns" to "ক্যাম্পেইন",
         "donations" to "অনুদান", "messages" to "বার্তা", "gallery" to "গ্যালারি")[kind] ?: ""
     val loader = rememberLoader(action, auth = true)
-    Screen(title, onBack, actions = { TextButton(onClick = { loader.refresh() }) { Text("রিফ্রেশ", color = Color.White) } }) { pad ->
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    var rejectId by remember { mutableStateOf<Int?>(null) }; var deleteId by remember { mutableStateOf<Int?>(null) }
+    var confirmAll by remember { mutableStateOf(false) }; var uploading by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            uploading = true
+            try {
+                val arr = JSONArray()
+                withContext(Dispatchers.IO) { uris.take(10).forEach { u -> encodeImage(ctx, u)?.let { arr.put(it) } } }
+                if (arr.length() == 0) toast(ctx, "ছবি পড়া যায়নি।")
+                else { toast(ctx, Api.post("admin_gallery_upload", JSONObject().put("photos", arr), true).optString("message")); loader.refresh() }
+            } catch (e: Exception) { toast(ctx, e.message ?: "আপলোড ব্যর্থ") }
+            uploading = false
+        }
+    }
+    val galleryAct: (Int, String, String) -> Unit = { id, a, note -> scope.runAction(ctx, "admin_gallery_action", JSONObject().put("id", id).put("action", a).put("note", note)) { loader.refresh() } }
+    Screen(title, onBack, actions = {
+        if (kind == "campaigns") TextButton(onClick = { onOpen("a_campaign_form/0") }) { Text("+ নতুন", color = Color.White) }
+        if (kind == "gallery") {
+            TextButton(enabled = !uploading, onClick = { picker.launch("image/*") }) { Text(if (uploading) "আপলোড হচ্ছে…" else "আপলোড", color = Color.White) }
+            TextButton(onClick = { confirmAll = true }) { Text("সব অনুমোদন", color = Color.White) }
+        }
+        TextButton(onClick = { loader.refresh() }) { Text("রিফ্রেশ", color = Color.White) }
+    }) { pad ->
         Box(Modifier.padding(pad)) {
             PagedList(loader) { r ->
                 val id = r.optInt("id")
-                val openable = kind in setOf("donors", "requests", "volunteers", "campaigns")
+                val openable = kind in setOf("donors", "requests", "volunteers", "campaigns", "messages")
                 Card(Modifier.fillMaxWidth().then(if (openable) Modifier.clickableCard { onOpen("a_${kind.dropLast(1)}/$id") } else Modifier)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (kind) {
@@ -99,10 +133,14 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                 Tag(bn(r.str("status")), statusColor(r.str("status")))
                             }
                             "donations" -> {
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(r.str("donor_name"), fontWeight = FontWeight.Bold)
                                     Text("৳${r.str("amount")} • ${r.str("payment_method")} • ${r.str("transaction_id")}", fontSize = 13.sp)
                                     Text(r.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                                    if (r.str("status") == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { scope.runAction(ctx, "admin_donation_set_status", JSONObject().put("id", id).put("action", "verify")) { loader.refresh() } }) { Text("Verify") }
+                                        OutlinedButton(onClick = { scope.runAction(ctx, "admin_donation_set_status", JSONObject().put("id", id).put("action", "reject")) { loader.refresh() } }) { Text("প্রত্যাখ্যান") }
+                                    }
                                 }
                                 Tag(bn(r.str("status")), statusColor(r.str("status")))
                             }
@@ -120,6 +158,11 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                     Text(r.str("caption"), Modifier.weight(1f))
                                     Tag(bn(r.str("status")), statusColor(r.str("status")))
                                 }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (r.str("status") != "approved") Button(onClick = { galleryAct(id, "approve", "") }) { Text("অনুমোদন") }
+                                    if (r.str("status") == "pending") OutlinedButton(onClick = { rejectId = id }) { Text("বাতিল") }
+                                    TextButton(onClick = { deleteId = id }) { Text("মুছুন", color = Red) }
+                                }
                             }
                         }
                     }
@@ -127,6 +170,17 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
             }
         }
     }
+    GalleryDialogs(rejectId, deleteId, confirmAll,
+        { id, n -> galleryAct(id, "reject", n) }, { id -> galleryAct(id, "delete", "") },
+        { scope.runAction(ctx, "admin_gallery_action", JSONObject().put("action", "approve_all")) { loader.refresh() } },
+        { rejectId = null; deleteId = null; confirmAll = false })
+}
+
+@Composable
+private fun GalleryDialogs(rejectId: Int?, deleteId: Int?, confirmAll: Boolean, onReject: (Int, String) -> Unit, onDelete: (Int) -> Unit, onAll: () -> Unit, close: () -> Unit) {
+    if (rejectId != null) NoteDialog("ছবি বাতিল", "কারণ (ঐচ্ছিক)", false, { n -> onReject(rejectId, n) }, close)
+    if (deleteId != null) ConfirmDialog("ছবি মুছবেন?", "এটি স্থায়ীভাবে মুছে যাবে।", { onDelete(deleteId) }, close)
+    if (confirmAll) ConfirmDialog("সব অনুমোদন", "অপেক্ষমাণ সব ছবি (সর্বোচ্চ ১০০টি) অনুমোদন করবেন?", onAll, close)
 }
 
 @Composable
@@ -267,7 +321,7 @@ fun AdminVolunteerDetail(id: Int, onBack: () -> Unit) {
 }
 
 @Composable
-fun AdminCampaignDetail(id: Int, onBack: () -> Unit) {
+fun AdminCampaignDetail(id: Int, onBack: () -> Unit, onRegs: () -> Unit, onEdit: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val (fx, reload) = rememberFetch(id) { Api.get("admin_campaign_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
     var pending by remember { mutableStateOf<String?>(null) }
@@ -277,9 +331,11 @@ fun AdminCampaignDetail(id: Int, onBack: () -> Unit) {
                 val c = data.getJSONObject("campaign")
                 mediaUrl(c.str("image"))?.let { AsyncImage(it, null, Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop) }
                 KeyValueCard(c, setOf("image"))
+                OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("ক্যাম্পেইন সম্পাদনা করুন") }
                 SectionTitle("অবস্থা পরিবর্তন")
                 StatusButtons(listOf("draft" to "খসড়া", "published" to "প্রকাশ", "completed" to "সম্পন্ন", "cancelled" to "বাতিল"), c.str("status")) { pending = it }
                 SectionTitle("নিবন্ধন (সর্বশেষ ১০০)")
+                Button(onClick = onRegs, modifier = Modifier.fillMaxWidth()) { Text("নিবন্ধন অনুমোদন ও উপস্থিতি") }
                 val regs = data.optJSONArray("registrations").objs()
                 if (regs.isEmpty()) Text("কোনো নিবন্ধন নেই", color = Color.Gray)
                 regs.forEach { g ->

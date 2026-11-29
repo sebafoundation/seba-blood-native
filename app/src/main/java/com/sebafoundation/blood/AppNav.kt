@@ -66,6 +66,8 @@ fun AppNav() {
         composable("m_notif") { NotificationsScreen(back) }
         composable("m_volunteer") { VolunteerApplyScreen(back) }
 
+        composable("a_reports") { AdminReportScreen(back) }
+        composable("a_visitors") { VisitorReportScreen(back) }
         composable("a_list/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) {
             AdminListScreen(it.arguments?.getString("kind") ?: "donors", back, go)
         }
@@ -73,6 +75,11 @@ fun AppNav() {
         composable("a_donor/{id}", idArg) { AdminDonorDetail(it.arguments?.getInt("id") ?: 0, back) }
         composable("a_request/{id}", idArg) { AdminRequestDetail(it.arguments?.getInt("id") ?: 0, back) }
         composable("a_volunteer/{id}", idArg) { AdminVolunteerDetail(it.arguments?.getInt("id") ?: 0, back) }
-        composable("a_campaign/{id}", idArg) { AdminCampaignDetail(it.arguments?.getInt("id") ?: 0, back) }
+        composable("a_campaign/{id}", idArg) { e -> val cid = e.arguments?.getInt("id") ?: 0; AdminCampaignDetail(cid, back, { nav.navigate("a_regs/$cid") }, { nav.navigate("a_campaign_form/$cid") }) }
+        composable("a_campaign_form/{id}", idArg) { AdminCampaignFormScreen(it.arguments?.getInt("id") ?: 0, back) }
+        composable("a_message/{id}", idArg) { AdminMessageDetail(it.arguments?.getInt("id") ?: 0, back) }
+        composable("a_regs/{id}", idArg) { AdminRegistrationsScreen(it.arguments?.getInt("id") ?: 0, back) }
+        composable("a_idcards") { AdminIdCardsScreen(back) }
+        composable("a_certs") { AdminCertificatesScreen(back) }
     }
 }
