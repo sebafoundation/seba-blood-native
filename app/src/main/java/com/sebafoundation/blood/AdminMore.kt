@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,7 +92,7 @@ fun AdminRegistrationsScreen(campaignId: Int, onBack: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(r.str("full_name"), fontWeight = FontWeight.Bold)
                                 Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 12.sp)
-                                Text(r.str("campaign_title"), fontSize = 12.sp, color = Color.Gray)
+                                Text(r.str("campaign_title"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Tag(bn(r.str("status")), statusColor(r.str("status")))
                         }
@@ -129,9 +130,9 @@ fun AdminIdCardsScreen(onBack: () -> Unit) {
             }
             FxView(fx, reload) { r ->
                 val counts = r.optJSONObject("counts")
-                if (counts != null) Text("অপেক্ষমাণ ${bnum(counts.optInt("pending"))} • অনুমোদিত ${bnum(counts.optInt("approved"))} • প্রত্যাখ্যাত ${bnum(counts.optInt("rejected"))} • বাতিল ${bnum(counts.optInt("revoked"))}", fontSize = 12.sp, color = Color.Gray)
+                if (counts != null) Text("অপেক্ষমাণ ${bnum(counts.optInt("pending"))} • অনুমোদিত ${bnum(counts.optInt("approved"))} • প্রত্যাখ্যাত ${bnum(counts.optInt("rejected"))} • বাতিল ${bnum(counts.optInt("revoked"))}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val rows = r.optJSONArray("data").objs()
-                if (rows.isEmpty()) Text("কোনো কার্ড নেই", color = Color.Gray)
+                if (rows.isEmpty()) Text("কোনো কার্ড নেই", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 rows.forEach { c ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -140,7 +141,7 @@ fun AdminIdCardsScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(c.str("name"), fontWeight = FontWeight.Bold)
                                     Text("${c.str("card_number")} • ${c.str("phone")}", fontSize = 12.sp)
-                                    Text("${c.str("upazila")}, ${c.str("district")}", fontSize = 12.sp, color = Color.Gray)
+                                    Text("${c.str("upazila")}, ${c.str("district")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Tag(bn(c.str("status")), statusColor(c.str("status")))
                             }
@@ -185,7 +186,7 @@ fun AdminCertificatesScreen(onBack: () -> Unit) {
             FxView(fx, reload) { r ->
                 if (tab == 0) {
                     val rows = r.optJSONArray("pending").objs()
-                    if (rows.isEmpty()) Text("ইস্যু করার মতো অনুমোদিত রক্তদান নেই", color = Color.Gray)
+                    if (rows.isEmpty()) Text("ইস্যু করার মতো অনুমোদিত রক্তদান নেই", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     rows.forEach { p ->
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -200,7 +201,7 @@ fun AdminCertificatesScreen(onBack: () -> Unit) {
                     }
                 } else {
                     val rows = r.optJSONArray("issued").objs()
-                    if (rows.isEmpty()) Text("এখনো কোনো সার্টিফিকেট ইস্যু হয়নি", color = Color.Gray)
+                    if (rows.isEmpty()) Text("এখনো কোনো সার্টিফিকেট ইস্যু হয়নি", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     rows.forEach { c ->
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

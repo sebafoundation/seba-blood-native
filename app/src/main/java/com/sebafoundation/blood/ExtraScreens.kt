@@ -42,7 +42,7 @@ fun BloodRequestScreen(onBack: () -> Unit) {
             Field("যোগাযোগের ফোন", phone, { phone = it }, KeyboardOptions(keyboardType = KeyboardType.Phone))
             Field("ইমেইল (আপডেট পেতে)", email, { email = it }, KeyboardOptions(keyboardType = KeyboardType.Email))
             Field("নম্বর দেখার PIN (৪–৬ সংখ্যা)", pin, { pin = it }, KeyboardOptions(keyboardType = KeyboardType.NumberPassword), password = true)
-            Text("এই PIN মনে রাখুন। অনুমোদনের পর ফোন নম্বর ও PIN দিয়ে 'আবেদনকারী লগইন' করে ডোনারের নম্বর দেখতে পারবেন।", fontSize = 12.sp, color = Color.Gray)
+            Text("এই PIN মনে রাখুন। অনুমোদনের পর ফোন নম্বর ও PIN দিয়ে 'আবেদনকারী লগইন' করে ডোনারের নম্বর দেখতে পারবেন।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Field("অতিরিক্ত তথ্য (ঐচ্ছিক)", details, { details = it }, singleLine = false)
             PhotoPicker("রোগীর ছবি (ঐচ্ছিক)") { photo = it }
             err?.let { Text(it, color = Red) }
@@ -158,7 +158,7 @@ fun ForgotPasswordScreen(onBack: () -> Unit) {
             msg?.let {
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
                     Text(it, fontSize = 14.sp)
-                    Text("ইমেইলের লিংকটি ব্রাউজারে খুলবে। সেখানে নতুন পাসওয়ার্ড দিয়ে ফিরে এসে অ্যাপে লগইন করুন।", fontSize = 12.sp, color = Color.Gray)
+                    Text("ইমেইলের লিংকটি ব্রাউজারে খুলবে। সেখানে নতুন পাসওয়ার্ড দিয়ে ফিরে এসে অ্যাপে লগইন করুন।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } }
             }
         }

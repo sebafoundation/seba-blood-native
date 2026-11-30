@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,9 +32,9 @@ fun BarChart(values: List<Int>, firstLabel: String, lastLabel: String, modifier:
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            Text(firstLabel, fontSize = 11.sp, color = Color.Gray, modifier = Modifier.weight(1f))
-            Text("সর্বোচ্চ ${bnum(maxV)}", fontSize = 11.sp, color = Color.Gray)
-            Text(lastLabel, fontSize = 11.sp, color = Color.Gray, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text(firstLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text("সর্বোচ্চ ${bnum(maxV)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(lastLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
 }
@@ -41,12 +42,12 @@ fun BarChart(values: List<Int>, firstLabel: String, lastLabel: String, modifier:
 @Composable
 fun HBarList(items: List<Pair<String, Int>>) {
     val maxV = (items.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-    if (items.isEmpty()) Text("কোনো তথ্য নেই", color = Color.Gray, fontSize = 13.sp)
+    if (items.isEmpty()) Text("কোনো তথ্য নেই", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (label, n) ->
             Column {
                 Row { Text(label, Modifier.weight(1f), fontSize = 13.sp); Text(bnum(n), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                Box(Modifier.fillMaxWidth().height(7.dp).background(Color(0xFFEEEEEE))) {
+                Box(Modifier.fillMaxWidth().height(7.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
                     Box(Modifier.fillMaxWidth(n.toFloat() / maxV).fillMaxHeight().background(Red))
                 }
             }
@@ -93,23 +94,23 @@ fun AdminReportScreen(onBack: () -> Unit) {
                 }
                 Section("সাম্প্রতিক আবেদন") {
                     val rows = d.optJSONArray("recent_requests").objs()
-                    if (rows.isEmpty()) Text("কোনো আবেদন নেই", color = Color.Gray, fontSize = 13.sp)
+                    if (rows.isEmpty()) Text("কোনো আবেদন নেই", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     rows.forEach { r ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BloodBadge(r.str("blood_group"), 34.dp)
-                            Column(Modifier.weight(1f)) { Text(r.str("patient_name"), fontWeight = FontWeight.Bold, fontSize = 14.sp); Text("${r.str("hospital")} • ${r.str("created_at")}", fontSize = 11.sp, color = Color.Gray) }
+                            Column(Modifier.weight(1f)) { Text(r.str("patient_name"), fontWeight = FontWeight.Bold, fontSize = 14.sp); Text("${r.str("hospital")} • ${r.str("created_at")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             Tag(bn(r.str("status")), statusColor(r.str("status")))
                         }
                     }
                 }
                 Section("অ্যাডমিন কার্যক্রম (সর্বশেষ ২০)") {
                     val rows = d.optJSONArray("recent_activities").objs()
-                    if (rows.isEmpty()) Text("কোনো কার্যক্রম নেই", color = Color.Gray, fontSize = 13.sp)
+                    if (rows.isEmpty()) Text("কোনো কার্যক্রম নেই", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     rows.forEach { a ->
                         Column {
                             Text("${a.str("admin_name")} • ${a.str("action")}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             if (a.str("description").isNotEmpty()) Text(a.str("description"), fontSize = 12.sp)
-                            Text("${a.str("created_at")} • ${a.str("ip_address")}", fontSize = 11.sp, color = Color.Gray)
+                            Text("${a.str("created_at")} • ${a.str("ip_address")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

@@ -52,8 +52,12 @@ fun AdminHome(go: (String) -> Unit) {
             MenuItem("ক্যাম্পেইন নিবন্ধন") { go("a_regs/0") }
             MenuItem("ডিজিটাল আইডি কার্ড") { go("a_idcards") }
             MenuItem("সার্টিফিকেট") { go("a_certs") }
+            MenuItem("রক্তদানের রিপোর্ট (অনুমোদন)") { go("a_donreports") }
             MenuItem("রিপোর্ট") { go("a_reports") }
             if (Session.isSuper) MenuItem("ভিজিটর রিপোর্ট") { go("a_visitors") }
+            MenuItem("ডিজিটাল স্বাক্ষর (আইডি কার্ড/সার্টিফিকেট)") { go("a_signature") }
+            if (Session.isSuper) { MenuItem("ওয়েবসাইট সেটিংস") { go("a_settings") }; MenuItem("SMS টেমপ্লেট") { go("a_smstpl") }; MenuItem("SMS ড্যাশবোর্ড") { go("a_smsdash") } }
+            MenuItem("আমার প্রোফাইল ও পাসওয়ার্ড") { go("a_profile") }
         }
     }
 }
@@ -86,6 +90,9 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
     val galleryAct: (Int, String, String) -> Unit = { id, a, note -> scope.runAction(ctx, "admin_gallery_action", JSONObject().put("id", id).put("action", a).put("note", note)) { loader.refresh() } }
     Screen(title, onBack, actions = {
         if (kind == "campaigns") TextButton(onClick = { onOpen("a_campaign_form/0") }) { Text("+ নতুন", color = Color.White) }
+        if (kind == "donors") TextButton(onClick = { onOpen("a_donor_form/0") }) { Text("+ নতুন", color = Color.White) }
+        if (kind == "volunteers") TextButton(onClick = { onOpen("a_volunteer_form/0") }) { Text("+ নতুন", color = Color.White) }
+        if (kind == "requests") TextButton(onClick = { onOpen("a_request_form") }) { Text("+ নতুন", color = Color.White) }
         if (kind == "gallery") {
             TextButton(enabled = !uploading, onClick = { picker.launch("image/*") }) { Text(if (uploading) "আপলোড হচ্ছে…" else "আপলোড", color = Color.White) }
             TextButton(onClick = { confirmAll = true }) { Text("সব অনুমোদন", color = Color.White) }
@@ -106,7 +113,7 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                     Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 13.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Tag(if (r.flag("verified")) "যাচাইকৃত" else "যাচাই বাকি", statusColor(if (r.flag("verified")) "approved" else "pending"))
-                                        if (!r.flag("available")) Tag("অপ্রস্তুত", Color.Gray)
+                                        if (!r.flag("available")) Tag("অপ্রস্তুত", MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -136,7 +143,7 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(r.str("donor_name"), fontWeight = FontWeight.Bold)
                                     Text("৳${r.str("amount")} • ${r.str("payment_method")} • ${r.str("transaction_id")}", fontSize = 13.sp)
-                                    Text(r.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                                    Text(r.str("created_at"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (r.str("status") == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = { scope.runAction(ctx, "admin_donation_set_status", JSONObject().put("id", id).put("action", "verify")) { loader.refresh() } }) { Text("Verify") }
                                         OutlinedButton(onClick = { scope.runAction(ctx, "admin_donation_set_status", JSONObject().put("id", id).put("action", "reject")) { loader.refresh() } }) { Text("প্রত্যাখ্যান") }
@@ -148,7 +155,7 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                 Column(Modifier.weight(1f)) {
                                     Text(r.str("subject"), fontWeight = FontWeight.Bold)
                                     Text("${r.str("name")} • ${r.str("phone")} • ${r.str("email")}", fontSize = 13.sp)
-                                    Text(r.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                                    Text(r.str("created_at"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (r.flag("is_important")) Tag("গুরুত্বপূর্ণ", Red)
                             }
@@ -198,9 +205,10 @@ private fun StatusButtons(options: List<Pair<String, String>>, current: String, 
 }
 
 @Composable
-fun AdminDonorDetail(id: Int, onBack: () -> Unit) {
+fun AdminDonorDetail(id: Int, onBack: () -> Unit, onEdit: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val (fx, reload) = rememberFetch(id) { Api.get("admin_donor_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
+    var delDonor by remember { mutableStateOf(false) }
     Screen("ডোনারের তথ্য", onBack) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FxView(fx, reload) { data ->
@@ -224,9 +232,13 @@ fun AdminDonorDetail(id: Int, onBack: () -> Unit) {
                         }
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("সম্পাদনা") }
+                    OutlinedButton(onClick = { delDonor = true }, modifier = Modifier.weight(1f)) { Text("মুছুন", color = Red) }
+                }
                 SectionTitle("রক্তদানের ইতিহাস")
                 val hist = data.optJSONArray("donation_history").objs()
-                if (hist.isEmpty()) Text("কোনো রক্তদান নেই", color = Color.Gray)
+                if (hist.isEmpty()) Text("কোনো রক্তদান নেই", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 hist.forEach { h ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -238,6 +250,7 @@ fun AdminDonorDetail(id: Int, onBack: () -> Unit) {
             }
         }
     }
+    if (delDonor) ConfirmDialog("ডোনার প্রোফাইল মুছবেন?", "ইউজার অ্যাকাউন্ট থাকবে; শুধু ডোনার প্রোফাইল মুছে যাবে।", { scope.runAction(ctx, "admin_donor_delete", JSONObject().put("id", id)) { onBack() } }, { delDonor = false })
 }
 
 @Composable
@@ -247,6 +260,7 @@ fun AdminRequestDetail(id: Int, onBack: () -> Unit) {
     var pending by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
     var showAssign by remember { mutableStateOf(false) }
+    var delReq by remember { mutableStateOf(false) }
     Screen("রক্তের আবেদন", onBack) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FxView(fx, reload) { data ->
@@ -254,11 +268,12 @@ fun AdminRequestDetail(id: Int, onBack: () -> Unit) {
                 KeyValueCard(r)
                 SectionTitle("অবস্থা পরিবর্তন")
                 StatusButtons(listOf("approved" to "অনুমোদন", "rejected" to "প্রত্যাখ্যান", "cancelled" to "বাতিল", "completed" to "সম্পন্ন"), r.str("status")) { pending = it }
+                OutlinedButton(onClick = { delReq = true }, modifier = Modifier.fillMaxWidth()) { Text("আবেদন মুছুন", color = Red) }
                 SectionTitle("নির্ধারিত ডোনার")
                 if (r.str("status") == "approved") Button(onClick = { showAssign = true }, modifier = Modifier.fillMaxWidth()) { Text("ডোনার Assign করুন") }
-                else Text("ডোনার Assign করতে আগে আবেদনটি অনুমোদন করুন।", fontSize = 12.sp, color = Color.Gray)
+                else Text("ডোনার Assign করতে আগে আবেদনটি অনুমোদন করুন।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val asg = data.optJSONArray("assignments").objs()
-                if (asg.isEmpty()) Text("এখনো কোনো ডোনার নির্ধারণ করা হয়নি", color = Color.Gray)
+                if (asg.isEmpty()) Text("এখনো কোনো ডোনার নির্ধারণ করা হয়নি", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 asg.forEach { a ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -275,6 +290,7 @@ fun AdminRequestDetail(id: Int, onBack: () -> Unit) {
         }
     }
     if (showAssign) AssignDonorDialog(id, { showAssign = false }, { reload() })
+    if (delReq) ConfirmDialog("আবেদন মুছবেন?", "রক্তদানের রিপোর্ট যুক্ত থাকলে মোছা যাবে না।", { scope.runAction(ctx, "admin_request_delete", JSONObject().put("id", id)) { onBack() } }, { delReq = false })
     pending?.let { st ->
         AlertDialog(
             onDismissRequest = { pending = null }, title = { Text("অবস্থা: ${bn(st)}") },
@@ -295,10 +311,11 @@ fun AdminRequestDetail(id: Int, onBack: () -> Unit) {
 }
 
 @Composable
-fun AdminVolunteerDetail(id: Int, onBack: () -> Unit) {
+fun AdminVolunteerDetail(id: Int, onBack: () -> Unit, onEdit: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val (fx, reload) = rememberFetch(id) { Api.get("admin_volunteer_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
     var pending by remember { mutableStateOf<String?>(null) }
+    var delVol by remember { mutableStateOf(false) }
     Screen("ভলান্টিয়ার", onBack) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FxView(fx, reload) { v ->
@@ -308,11 +325,16 @@ fun AdminVolunteerDetail(id: Int, onBack: () -> Unit) {
                 }
                 if (v.str("phone").isNotEmpty()) Button(onClick = { dial(ctx, v.str("phone")) }, modifier = Modifier.fillMaxWidth()) { Text("কল করুন: ${v.str("phone")}") }
                 KeyValueCard(v, setOf("name", "photo"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("সম্পাদনা") }
+                    OutlinedButton(onClick = { delVol = true }, modifier = Modifier.weight(1f)) { Text("মুছুন", color = Red) }
+                }
                 SectionTitle("অবস্থা পরিবর্তন")
                 StatusButtons(listOf("approved" to "অনুমোদন", "rejected" to "প্রত্যাখ্যান", "pending" to "অপেক্ষমাণ"), v.str("status")) { pending = it }
             }
         }
     }
+    if (delVol) ConfirmDialog("ভলান্টিয়ার মুছবেন?", "সদস্য সাধারণ ইউজার হয়ে যাবেন।", { scope.runAction(ctx, "admin_volunteer_delete", JSONObject().put("id", id)) { onBack() } }, { delVol = false })
     pending?.let { st ->
         ConfirmDialog("নিশ্চিত করুন", "ভলান্টিয়ারের অবস্থা '${bn(st)}' করবেন?",
             { scope.runAction(ctx, "admin_volunteer_set_status", JSONObject().put("id", id).put("status", st)) { reload() } },
@@ -325,6 +347,7 @@ fun AdminCampaignDetail(id: Int, onBack: () -> Unit, onRegs: () -> Unit, onEdit:
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val (fx, reload) = rememberFetch(id) { Api.get("admin_campaign_details", mapOf("id" to id.toString()), true).getJSONObject("data") }
     var pending by remember { mutableStateOf<String?>(null) }
+    var delCamp by remember { mutableStateOf(false) }
     Screen("ক্যাম্পেইন", onBack) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FxView(fx, reload) { data ->
@@ -333,11 +356,12 @@ fun AdminCampaignDetail(id: Int, onBack: () -> Unit, onRegs: () -> Unit, onEdit:
                 KeyValueCard(c, setOf("image"))
                 OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("ক্যাম্পেইন সম্পাদনা করুন") }
                 SectionTitle("অবস্থা পরিবর্তন")
-                StatusButtons(listOf("draft" to "খসড়া", "published" to "প্রকাশ", "completed" to "সম্পন্ন", "cancelled" to "বাতিল"), c.str("status")) { pending = it }
+                StatusButtons(listOf("draft" to "খসড়া", "published" to "প্রকাশ", "completed" to "সম্পন্ন"), c.str("status")) { pending = it }
+                OutlinedButton(onClick = { delCamp = true }, modifier = Modifier.fillMaxWidth()) { Text("ক্যাম্পেইন মুছুন", color = Red) }
                 SectionTitle("নিবন্ধন (সর্বশেষ ১০০)")
                 Button(onClick = onRegs, modifier = Modifier.fillMaxWidth()) { Text("নিবন্ধন অনুমোদন ও উপস্থিতি") }
                 val regs = data.optJSONArray("registrations").objs()
-                if (regs.isEmpty()) Text("কোনো নিবন্ধন নেই", color = Color.Gray)
+                if (regs.isEmpty()) Text("কোনো নিবন্ধন নেই", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 regs.forEach { g ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -353,6 +377,7 @@ fun AdminCampaignDetail(id: Int, onBack: () -> Unit, onRegs: () -> Unit, onEdit:
             }
         }
     }
+    if (delCamp) ConfirmDialog("ক্যাম্পেইন মুছবেন?", "ক্যাম্পেইন ও এর ছবি স্থায়ীভাবে মুছে যাবে।", { scope.runAction(ctx, "admin_campaign_delete", JSONObject().put("id", id)) { onBack() } }, { delCamp = false })
     pending?.let { st ->
         ConfirmDialog("নিশ্চিত করুন", "ক্যাম্পেইনের অবস্থা '${bn(st)}' করবেন?",
             { scope.runAction(ctx, "admin_campaign_set_status", JSONObject().put("id", id).put("status", st)) { reload() } },

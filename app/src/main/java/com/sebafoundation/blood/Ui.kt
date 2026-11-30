@@ -16,9 +16,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -27,16 +35,113 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.coroutines.cancellation.CancellationException
 
+/** Bundled Hind Siliguri type family used across all Compose screens. */
+private val HindSiliguri = FontFamily(
+    Font(R.font.hind_siliguri_light, FontWeight.Light),
+    Font(R.font.hind_siliguri_regular, FontWeight.Normal),
+    Font(R.font.hind_siliguri_medium, FontWeight.Medium),
+    Font(R.font.hind_siliguri_semibold, FontWeight.SemiBold),
+    Font(R.font.hind_siliguri_bold, FontWeight.Bold)
+)
+
 val Red = Color(0xFFB5121B)
+private val DeepRed = Color(0xFF8E0E15)
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var context = this
+    while (context is android.content.ContextWrapper) {
+        if (context is android.app.Activity) return context
+        context = context.baseContext
+    }
+    return context as? android.app.Activity
+}
+
+/** Theme preference is shared by every screen and survives app restarts. */
+object UiPreferences {
+    var darkMode by mutableStateOf(false)
+        private set
+
+    fun init(context: android.content.Context) {
+        darkMode = context.applicationContext
+            .getSharedPreferences("seba_ui_preferences", android.content.Context.MODE_PRIVATE)
+            .getBoolean("dark_mode", false)
+    }
+
+    fun toggle(context: android.content.Context) {
+        darkMode = !darkMode
+        context.applicationContext
+            .getSharedPreferences("seba_ui_preferences", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("dark_mode", darkMode).apply()
+    }
+}
 
 @Composable
 fun SebaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Red, onPrimary = Color.White, secondary = Color(0xFF8E0E15),
-            primaryContainer = Color(0xFFFDE7E8), onPrimaryContainer = Color(0xFF410004)
-        ), content = content
+    val dark = UiPreferences.darkMode
+    val colors = if (dark) {
+        darkColorScheme(
+            primary = Color(0xFFFF737A), onPrimary = Color(0xFF3B0004),
+            secondary = Color(0xFFFFB4B8), onSecondary = Color(0xFF4A1115),
+            primaryContainer = Color(0xFF6F1018), onPrimaryContainer = Color(0xFFFFDADB),
+            background = Color(0xFF101113), onBackground = Color(0xFFF2F2F3),
+            surface = Color(0xFF191B1E), onSurface = Color(0xFFF2F2F3),
+            surfaceVariant = Color(0xFF292D32), onSurfaceVariant = Color(0xFFC1C5CB),
+            outline = Color(0xFF555B63), outlineVariant = Color(0xFF40464D),
+            error = Color(0xFFFFB4AB),
+            errorContainer = Color(0xFF690005), onErrorContainer = Color(0xFFFFDAD6)
+        )
+    } else {
+        lightColorScheme(
+            primary = Red, onPrimary = Color.White,
+            secondary = DeepRed, onSecondary = Color.White,
+            primaryContainer = Color(0xFFFDE7E8), onPrimaryContainer = Color(0xFF410004),
+            background = Color(0xFFF6F7F9), onBackground = Color(0xFF1B1B1F),
+            surface = Color.White, onSurface = Color(0xFF1B1B1F),
+            surfaceVariant = Color(0xFFF0F1F3), onSurfaceVariant = Color(0xFF60646B),
+            outline = Color(0xFF777B82), outlineVariant = Color(0xFFD8DADF),
+            error = Color(0xFFBA1A1A),
+            errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002)
+        )
+    }
+    val base = Typography()
+    val typography = base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.Bold),
+        displayMedium = base.displayMedium.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.Bold),
+        displaySmall = base.displaySmall.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.Bold),
+        headlineLarge = base.headlineLarge.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.SemiBold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.SemiBold),
+        titleLarge = base.titleLarge.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.Medium),
+        bodyLarge = base.bodyLarge.copy(fontFamily = HindSiliguri, lineHeight = 24.sp),
+        bodyMedium = base.bodyMedium.copy(fontFamily = HindSiliguri, lineHeight = 21.sp),
+        bodySmall = base.bodySmall.copy(fontFamily = HindSiliguri, lineHeight = 18.sp),
+        labelLarge = base.labelLarge.copy(fontFamily = HindSiliguri, fontWeight = FontWeight.SemiBold),
+        labelMedium = base.labelMedium.copy(fontFamily = HindSiliguri),
+        labelSmall = base.labelSmall.copy(fontFamily = HindSiliguri)
     )
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(16.dp),
+        large = RoundedCornerShape(20.dp),
+        extraLarge = RoundedCornerShape(26.dp)
+    )
+    val view = LocalView.current
+    SideEffect {
+        if (!view.isInEditMode) {
+            val window = view.context.findActivity()?.window
+            if (window != null) {
+                window.statusBarColor = (if (dark) Color(0xFF101113) else DeepRed).toArgb()
+                window.navigationBarColor = (if (dark) Color(0xFF101113) else Color(0xFFF6F7F9)).toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, content = content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,33 +152,128 @@ fun Screen(
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
+    val context = LocalContext.current
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1) },
+                title = {
+                    Text(title, maxLines = 1, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold)
+                },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "পেছনে")
                     }
                 },
-                actions = actions,
+                actions = {
+                    actions()
+                    IconButton(
+                        onClick = { UiPreferences.toggle(context) },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (UiPreferences.darkMode) "লাইট মোড চালু করুন" else "ডার্ক মোড চালু করুন"
+                        }
+                    ) {
+                        Text(if (UiPreferences.darkMode) "☀" else "☾", fontSize = 21.sp,
+                            color = Color.White)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Red, titleContentColor = Color.White,
+                    containerColor = DeepRed, titleContentColor = Color.White,
                     navigationIconContentColor = Color.White, actionIconContentColor = Color.White
                 )
             )
         },
-        bottomBar = bottomBar, content = content
+        bottomBar = bottomBar,
+        content = { padding ->
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.widthIn(max = 1080.dp).fillMaxWidth().fillMaxHeight().align(Alignment.TopCenter)) {
+                    content(padding)
+                }
+            }
+        }
     )
 }
 
-@Composable fun Loading() = Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
+@Composable
+fun Loading() {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(30.dp), strokeWidth = 3.dp,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text("লোড হচ্ছে…", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun EmptyState(message: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Search, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Text("কোনো তথ্য নেই", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(message, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 @Composable
 fun ErrorView(msg: String, onRetry: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(msg, color = Color(0xFF9A1B1B))
-        if (onRetry != null) TextButton(onClick = onRetry) { Text("আবার চেষ্টা করুন") }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("সমস্যা হয়েছে", style = MaterialTheme.typography.titleMedium)
+            Text(msg, style = MaterialTheme.typography.bodyMedium)
+            if (onRetry != null) {
+                OutlinedButton(onClick = onRetry) { Text("আবার চেষ্টা করুন") }
+            }
+        }
+    }
+}
+
+@Composable
+fun SuccessView(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFF1B7F3B).copy(alpha = 0.10f),
+        contentColor = if (MaterialTheme.colorScheme.background == Color(0xFF101113)) Color(0xFF9BE3B2) else Color(0xFF176B35),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -87,29 +287,35 @@ fun BloodBadge(group: String, size: Dp = 44.dp) {
 @Composable
 fun Avatar(url: String?, size: Dp = 48.dp) {
     if (url == null) {
-        Box(Modifier.size(size).clip(CircleShape).background(Color(0xFFEEEEEE)), Alignment.Center) {
-            Icon(Icons.Default.Person, null, tint = Color.Gray)
+        Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+            Icon(Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else AsyncImage(url, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
 }
 
 @Composable
-fun Tag(text: String, color: Color = Color(0xFF555555)) {
+fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Surface(color = color.copy(alpha = 0.12f), shape = RoundedCornerShape(50)) {
-        Text(text, color = color, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
 
-fun statusColor(s: String) = when (s) {
-    "approved", "published", "completed", "accepted", "active" -> Color(0xFF1B7F3B)
-    "rejected", "cancelled" -> Color(0xFFB5121B)
-    else -> Color(0xFFB36B00)
+@Composable
+fun statusColor(s: String): Color {
+    val dark = UiPreferences.darkMode
+    return when (s) {
+        "approved", "published", "completed", "accepted", "active" ->
+            if (dark) Color(0xFF8CE0A5) else Color(0xFF1B7F3B)
+        "rejected", "cancelled" ->
+            if (dark) Color(0xFFFF9297) else Color(0xFFB5121B)
+        else -> if (dark) Color(0xFFFFCC80) else Color(0xFF9A5A00)
+    }
 }
 
 @Composable
 fun InfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, color = Color.Gray, modifier = Modifier.width(120.dp), fontSize = 14.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(120.dp), fontSize = 14.sp)
         Text(value, modifier = Modifier.weight(1f), fontSize = 14.sp)
     }
 }
@@ -134,7 +340,7 @@ fun KeyValueCard(obj: JSONObject, hide: Set<String> = emptySet()) {
 }
 
 @Composable
-fun SectionTitle(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+fun SectionTitle(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
 
 @Composable
 fun Field(label: String, value: String, onChange: (String) -> Unit,
@@ -143,6 +349,7 @@ fun Field(label: String, value: String, onChange: (String) -> Unit,
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) },
         modifier = Modifier.fillMaxWidth(), singleLine = singleLine, keyboardOptions = keyboard,
+        shape = RoundedCornerShape(14.dp),
         visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation()
         else androidx.compose.ui.text.input.VisualTransformation.None
     )
@@ -155,7 +362,7 @@ fun Dropdown(label: String, value: String, options: List<String>, emptyLabel: St
         OutlinedTextField(
             value = value.ifEmpty { emptyLabel ?: "" }, onValueChange = {}, readOnly = true,
             label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) }
+            shape = RoundedCornerShape(14.dp), trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) }
         )
         Box(Modifier.matchParentSize().clickable { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -239,7 +446,7 @@ fun PagedList(
             when {
                 loader.loading -> Loading()
                 loader.error != null -> ErrorView(loader.error ?: "", { loader.loadMore() })
-                loader.items.isEmpty() -> Text(empty, color = Color.Gray, modifier = Modifier.padding(24.dp))
+                loader.items.isEmpty() -> EmptyState(empty)
             }
         }
     }

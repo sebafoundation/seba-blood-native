@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -84,11 +85,11 @@ private fun DonorSearchTab(onApplicantLogin: () -> Unit, onRequest: () -> Unit, 
     }) { d ->
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(d.str("photo_url"))
+                Avatar(mediaUrl(d.str("photo_url")))
                 Column(Modifier.weight(1f)) {
                     Text(d.str("name"), fontWeight = FontWeight.Bold)
-                    Text("${d.str("upazila")}, ${d.str("district")}", fontSize = 13.sp, color = androidx.compose.ui.graphics.Color.Gray)
-                    if (d.str("last_donation_date").isNotEmpty()) Text("সর্বশেষ রক্তদান: ${d.str("last_donation_date")}", fontSize = 12.sp, color = androidx.compose.ui.graphics.Color.Gray)
+                    Text("${d.str("upazila")}, ${d.str("district")}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (d.str("last_donation_date").isNotEmpty()) Text("সর্বশেষ রক্তদান: ${d.str("last_donation_date")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 BloodBadge(d.str("blood_group"))
             }
@@ -181,7 +182,7 @@ private fun VolunteersTab() {
                 Avatar(mediaUrl(v.str("photo")), 52.dp)
                 Column {
                     Text(v.str("name"), fontWeight = FontWeight.Bold)
-                    Text("${v.str("upazila")}, ${v.str("district")}", fontSize = 13.sp, color = androidx.compose.ui.graphics.Color.Gray)
+                    Text("${v.str("upazila")}, ${v.str("district")}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (v.str("skills").isNotEmpty()) Text(v.str("skills"), fontSize = 13.sp)
                 }
             }
@@ -198,7 +199,7 @@ private fun GalleryTab() {
                 mediaUrl(g.str("image_path"))?.let { AsyncImage(it, null, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 360.dp), contentScale = ContentScale.Crop) }
                 Column(Modifier.padding(10.dp)) {
                     if (g.str("caption").isNotEmpty()) Text(g.str("caption"))
-                    Text("— ${g.str("contributor")}", fontSize = 12.sp, color = androidx.compose.ui.graphics.Color.Gray)
+                    Text("— ${g.str("contributor")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

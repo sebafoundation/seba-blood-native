@@ -8,6 +8,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Session.init(applicationContext)
+        UiPreferences.init(applicationContext)
         Locations.load(applicationContext)
         setContent { SebaTheme { AppNav() } }
     }

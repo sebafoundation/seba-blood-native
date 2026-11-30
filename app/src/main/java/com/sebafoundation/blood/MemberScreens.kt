@@ -57,10 +57,16 @@ fun MemberHome(go: (String) -> Unit) {
                 }
             }
             MenuItem("আমার প্রোফাইল") { go("m_profile") }
+            MenuItem("খোলা রক্তের আবেদন") { go("m_open") }
+            MenuItem("রক্তদানের রিপোর্ট জমা") { go("m_report") }
             MenuItem("রক্তদানের অনুরোধ (Assignments)") { go("m_assign") }
             MenuItem("রক্তদানের ইতিহাস") { go("m_history") }
             MenuItem("নোটিফিকেশন") { go("m_notif") }
+            MenuItem("ডিজিটাল আইডি কার্ড") { go("m_idcard") }
+            MenuItem("আমার সার্টিফিকেট") { go("m_certs") }
+            MenuItem("আমার গ্যালারি ছবি") { go("m_gallery") }
             MenuItem("ভলান্টিয়ার হিসেবে আবেদন") { go("m_volunteer") }
+            MenuItem("পাসওয়ার্ড পরিবর্তন") { go("pw_change") }
         }
     }
 }
@@ -113,7 +119,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(h.str("donation_date"), fontWeight = FontWeight.Bold)
                             Text("${h.str("units")} ব্যাগ", fontSize = 13.sp)
-                            if (h.str("admin_note").isNotEmpty()) Text(h.str("admin_note"), fontSize = 12.sp, color = Color.Gray)
+                            if (h.str("admin_note").isNotEmpty()) Text(h.str("admin_note"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Tag(bn(h.str("status")), statusColor(h.str("status")))
                     }
@@ -139,7 +145,7 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(12.dp)) {
                         Text(n.str("title"), fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal)
                         Text(n.str("message"), fontSize = 13.sp)
-                        Text(n.str("created_at"), fontSize = 11.sp, color = Color.Gray)
+                        Text(n.str("created_at"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -167,28 +173,30 @@ fun ProfileScreen(onBack: () -> Unit) {
                     var upa by remember { mutableStateOf(p.str("upazila")) }
                     var addr by remember { mutableStateOf(p.str("detailed_address")) }
                     var avail by remember { mutableStateOf(p.flag("available")) }
+                    var photo by remember { mutableStateOf<String?>(null) }
                     var busy by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Avatar(p.str("photo_url"), 64.dp)
+                        Avatar(mediaUrl(p.str("photo_url")), 64.dp)
                         Tag(if (p.flag("verified")) "যাচাইকৃত ডোনার" else "যাচাই অপেক্ষমাণ", statusColor(if (p.flag("verified")) "approved" else "pending"))
                     }
                     Field("নাম", name, { name = it })
                     Field("ইমেইল", email, { email = it }, KeyboardOptions(keyboardType = KeyboardType.Email))
                     Field("ফোন", phone, { phone = it }, KeyboardOptions(keyboardType = KeyboardType.Phone))
                     Dropdown("রক্তের গ্রুপ", blood, BLOOD_GROUPS) { blood = it }
-                    Text("রক্তের গ্রুপ বদলালে অ্যাডমিন আবার যাচাই না করা পর্যন্ত ভেরিফিকেশন স্থগিত থাকবে।", fontSize = 12.sp, color = Color.Gray)
+                    Text("রক্তের গ্রুপ বদলালে অ্যাডমিন আবার যাচাই না করা পর্যন্ত ভেরিফিকেশন স্থগিত থাকবে।", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LocationPicker(div, dist, upa, false) { d, di, u -> div = d; dist = di; upa = u }
                     Field("বিস্তারিত ঠিকানা", addr, { addr = it }, singleLine = false)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("রক্তদানে প্রস্তুত", Modifier.weight(1f)); Switch(avail, { avail = it })
                     }
+                    PhotoPicker("প্রোফাইল ছবি বদলান (ঐচ্ছিক)") { photo = it }
                     Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         busy = true
                         scope.launch {
                             try {
                                 val r = Api.post("donor_profile_update", JSONObject().put("name", name).put("email", email).put("phone", phone)
                                     .put("blood_group", blood).put("division", div).put("district", dist).put("upazila", upa)
-                                    .put("detailed_address", addr).put("available", if (avail) 1 else 0), true)
+                                    .put("detailed_address", addr).put("available", if (avail) 1 else 0).also { b -> photo?.let { b.put("photo", it) } }, true)
                                 toast(ctx, r.optString("message")); reload()
                             } catch (e: Exception) { toast(ctx, e.message ?: "ব্যর্থ") }
                             busy = false
@@ -203,19 +211,17 @@ fun ProfileScreen(onBack: () -> Unit) {
 @Composable
 fun VolunteerApplyScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-    var div by remember { mutableStateOf("") }; var dist by remember { mutableStateOf("") }; var upa by remember { mutableStateOf("") }
-    var skills by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    var skills by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; var err by remember { mutableStateOf<String?>(null) }
     Screen("ভলান্টিয়ার আবেদন", onBack) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LocationPicker(div, dist, upa, false) { d, di, u -> div = d; dist = di; upa = u }
-            Field("দক্ষতা / আগ্রহ", skills, { skills = it }, singleLine = false)
+            Text("শুধু যাচাইকৃত ডোনার আবেদন করতে পারবেন। আপনার এলাকা ডোনার প্রোফাইল থেকে নেওয়া হবে।", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Field("আপনার কাজের দক্ষতা", skills, { skills = it }, singleLine = false)
+            err?.let { Text(it, color = Red) }
             Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                busy = true
+                busy = true; err = null
                 scope.launch {
-                    try {
-                        val r = Api.post("volunteer_apply", JSONObject().put("division", div).put("district", dist).put("upazila", upa).put("skills", skills), true)
-                        toast(ctx, r.optString("message")); onBack()
-                    } catch (e: Exception) { toast(ctx, e.message ?: "ব্যর্থ") }
+                    try { toast(ctx, Api.post("volunteer_apply", JSONObject().put("skills", skills), true).optString("message")); onBack() }
+                    catch (e: Exception) { err = e.message }
                     busy = false
                 }
             }) { Text("আবেদন জমা দিন") }
@@ -248,7 +254,7 @@ fun ApplicantHome() {
                         Avatar(mediaUrl(d.str("donor_photo").ifEmpty { d.str("user_photo") }))
                         Column(Modifier.weight(1f)) {
                             Text(d.str("name"), fontWeight = FontWeight.Bold)
-                            Text("${d.str("upazila")}, ${d.str("district")}", fontSize = 13.sp, color = Color.Gray)
+                            Text("${d.str("upazila")}, ${d.str("district")}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(d.str("phone"), fontSize = 14.sp)
                         }
                         Button(onClick = { dial(ctx, d.str("phone")) }) { Text("কল") }
