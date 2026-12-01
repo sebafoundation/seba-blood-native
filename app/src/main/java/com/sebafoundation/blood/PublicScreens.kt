@@ -1,6 +1,7 @@
 package com.sebafoundation.blood
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,6 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,11 +70,52 @@ private fun DonorSearchTab(onApplicantLogin: () -> Unit, onRequest: () -> Unit, 
     }
     val loader = rememberLoader("donor_search", params)
     PagedList(loader, "এই শর্তে কোনো ডোনার পাওয়া যায়নি", header = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRequest, modifier = Modifier.fillMaxWidth()) { Text("🩸 জরুরি রক্তের আবেদন করুন") }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Website-inspired native hero section
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF8E0E15), Color(0xFFCB2434), Color(0xFF4A0710))),
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("সেবা ব্লাড ফাউন্ডেশন", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                    Text(
+                        "রক্তদানে এগিয়ে আসুন, বাঁচাতে সাহায্য করুন একটি জীবন।",
+                        color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 14.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onRequest,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF8E0E15)),
+                            shape = RoundedCornerShape(50)
+                        ) { Text("জরুরি রক্তের আবেদন") }
+                        OutlinedButton(
+                            onClick = onRegister,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.8f)),
+                            shape = RoundedCornerShape(50)
+                        ) { Text("ডোনার হোন") }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onRegister, modifier = Modifier.weight(1f)) { Text("ডোনার নিবন্ধন", maxLines = 1) }
-                OutlinedButton(onClick = onDonate, modifier = Modifier.weight(1f)) { Text("অনুদান দিন", maxLines = 1) }
+                listOf("৬৪ জেলা" to "সারাদেশে কার্যক্রম", "৯০ দিন" to "রক্তদানের বিরতি").forEach { (value, label) ->
+                    Card(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Text("রক্তদাতা খুঁজুন", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDonate, modifier = Modifier.fillMaxWidth()) { Text("অনুদান দিয়ে পাশে থাকুন", maxLines = 1) }
             }
             Dropdown("রক্তের গ্রুপ", f.blood, BLOOD_GROUPS, "সব") { f = f.copy(blood = it) }
             LocationPicker(f.div, f.dist, f.upa, true) { d, di, u -> f = f.copy(div = d, dist = di, upa = u) }
