@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.coroutines.cancellation.CancellationException
@@ -394,46 +395,90 @@ fun ConfirmDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss:
 // ---------- ডেটা লোডিং ----------
 
 class PagedLoader(
-    private val action: String, initialParams: Map<String, String>,
-    private val auth: Boolean, private val scope: CoroutineScope, private val limit: Int = 20
+    private val action: String,
+    initialParams: Map<String, String>,
+    private val auth: Boolean,
+    private val scope: CoroutineScope,
+    private val limit: Int = 20
 ) {
     private var params: Map<String, String> = initialParams.toMap()
+    private var requestJob: Job? = null
+    private var generation = 0
 
-    /** Apply new filters and immediately discard/reload the previous result set. */
-    fun applyParamsAndRefresh(newParams: Map<String, String>) {
-        params = newParams.toMap()
-        refresh()
-    }
     var items by mutableStateOf<List<JSONObject>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var endReached by mutableStateOf(false); private set
     var stats by mutableStateOf<JSONObject?>(null); private set
     var totalCount by mutableIntStateOf(-1); private set
-    private var page = 1
-    private var gen = 0
 
-    fun refresh() { gen++; page = 1; endReached = false; items = emptyList(); loading = false; error = null; stats = null; totalCount = -1; loadMore() }
+    private var page = 1
+
+    /** Apply the new filters, cancel the previous request, and reload from page one. */
+    fun applyParamsAndRefresh(newParams: Map<String, String>) {
+        params = newParams.filterValues { it.isNotBlank() }.toMap()
+        refresh()
+    }
+
+    fun refresh() {
+        generation++
+        requestJob?.cancel()
+        requestJob = null
+
+        page = 1
+        endReached = false
+        items = emptyList()
+        loading = false
+        error = null
+        stats = null
+        totalCount = -1
+
+        loadMore()
+    }
 
     fun loadMore() {
         if (loading || endReached) return
-        loading = true; error = null
-        val g = gen
-        scope.launch {
+
+        val requestGeneration = generation
+        val requestedPage = page
+        val requestParams = params.toMap() + mapOf(
+            "page" to requestedPage.toString(),
+            "limit" to limit.toString()
+        )
+
+        loading = true
+        error = null
+
+        requestJob = scope.launch {
             try {
-                val r = Api.get(action, params + mapOf("page" to page.toString(), "limit" to limit.toString()), auth)
-                if (g != gen) return@launch
-                val d = r.optJSONArray("data").objs()
-                r.optJSONObject("stats")?.let { stats = it }
-                r.optJSONObject("pagination")?.let { totalCount = it.optInt("total", totalCount) }
-                items = items + d; endReached = d.size < limit; page++
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { if (g == gen) error = e.message ?: "ত্রুটি হয়েছে" }
-            finally { if (g == gen) loading = false }
+                val response = Api.get(action, requestParams, auth)
+                if (requestGeneration != generation) return@launch
+
+                val data = response.optJSONArray("data").objs()
+                response.optJSONObject("stats")?.let { stats = it }
+                response.optJSONObject("pagination")?.let {
+                    totalCount = it.optInt("total", totalCount)
+                }
+
+                items = if (requestedPage == 1) data else items + data
+                page = requestedPage + 1
+                endReached = data.size < limit
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (requestGeneration == generation) {
+                    error = e.message ?: "ত্রুটি হয়েছে"
+                }
+            } finally {
+                // An older request must not clear the newer request's loading state.
+                if (requestGeneration == generation) {
+                    loading = false
+                    requestJob = null
+                }
+            }
         }
     }
 }
-
 @Composable
 fun rememberLoader(action: String, params: Map<String, String> = emptyMap(), auth: Boolean = false): PagedLoader {
     val scope = rememberCoroutineScope()
