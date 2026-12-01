@@ -50,13 +50,25 @@ fun AdminHome(go: (String) -> Unit) {
             MenuItem("যোগাযোগের বার্তা") { go("a_list/messages") }
             MenuItem("গ্যালারি") { go("a_list/gallery") }
             MenuItem("ক্যাম্পেইন নিবন্ধন") { go("a_regs/0") }
+            MenuItem("Bulk Campaign Email") { go("a_bulk_email") }
             MenuItem("ডিজিটাল আইডি কার্ড") { go("a_idcards") }
             MenuItem("সার্টিফিকেট") { go("a_certs") }
             MenuItem("রক্তদানের রিপোর্ট (অনুমোদন)") { go("a_donreports") }
             MenuItem("রিপোর্ট") { go("a_reports") }
             if (Session.isSuper) MenuItem("ভিজিটর রিপোর্ট") { go("a_visitors") }
             MenuItem("ডিজিটাল স্বাক্ষর (আইডি কার্ড/সার্টিফিকেট)") { go("a_signature") }
-            if (Session.isSuper) { MenuItem("ওয়েবসাইট সেটিংস") { go("a_settings") }; MenuItem("SMS টেমপ্লেট") { go("a_smstpl") }; MenuItem("SMS ড্যাশবোর্ড") { go("a_smsdash") } }
+            MenuItem("ইউজার ম্যানেজমেন্ট") { go("a_users") }
+            if (Session.isSuper) {
+                MenuItem("অ্যাডমিন ম্যানেজমেন্ট") { go("a_admins") }
+                MenuItem("ওয়েবসাইট সেটিংস") { go("a_settings") }
+                MenuItem("SMS টেমপ্লেট") { go("a_smstpl") }
+                MenuItem("SMS ড্যাশবোর্ড") { go("a_smsdash") }
+                MenuItem("SMS Settings ও Provider") { go("a_sms_settings") }
+                MenuItem("নিরাপত্তা ও ইমেইল ব্যবস্থাপনা") { go("a_security") }
+                MenuItem("Backup Management") { go("a_backup") }
+            }
+            MenuItem("Bulk Campaign SMS") { go("a_sms_broadcast") }
+            MenuItem("Emergency SMS Matching") { go("a_emergency_sms") }
             MenuItem("আমার প্রোফাইল ও পাসওয়ার্ড") { go("a_profile") }
         }
     }
@@ -71,9 +83,19 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
     )[kind] ?: "admin_donors_list"
     val title = mapOf("donors" to "ডোনার", "requests" to "রক্তের আবেদন", "volunteers" to "ভলান্টিয়ার", "campaigns" to "ক্যাম্পেইন",
         "donations" to "অনুদান", "messages" to "বার্তা", "gallery" to "গ্যালারি")[kind] ?: ""
+    var donorSearch by remember(kind) { mutableStateOf("") }
+    var donorBloodGroup by remember(kind) { mutableStateOf("") }
+    var donorDivision by remember(kind) { mutableStateOf("") }
+    var donorDistrict by remember(kind) { mutableStateOf("") }
+    var donorUpazila by remember(kind) { mutableStateOf("") }
+    var donorAvailability by remember(kind) { mutableStateOf("") }
+    var donorVerification by remember(kind) { mutableStateOf("") }
+    // Donor search keeps one loader instance; Search/Clear explicitly replace its
+    // query parameters and reload, so the old list cannot remain on screen.
     val loader = rememberLoader(action, auth = true)
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var rejectId by remember { mutableStateOf<Int?>(null) }; var deleteId by remember { mutableStateOf<Int?>(null) }
+    var donorDeleteId by remember { mutableStateOf<Int?>(null) }
     var confirmAll by remember { mutableStateOf(false) }; var uploading by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
@@ -100,7 +122,73 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
         TextButton(onClick = { loader.refresh() }) { Text("রিফ্রেশ", color = Color.White) }
     }) { pad ->
         Box(Modifier.padding(pad)) {
-            PagedList(loader) { r ->
+            PagedList(
+                loader,
+                header = if (kind == "donors") ({
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SectionTitle("ডোনার Search & Filter")
+                                Field("নাম / মোবাইল / ইমেইল", donorSearch, { donorSearch = it })
+                                Dropdown("রক্তের গ্রুপ", donorBloodGroup,
+                                    listOf("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"), "সব গ্রুপ") {
+                                    donorBloodGroup = it
+                                }
+                                LocationPicker(donorDivision, donorDistrict, donorUpazila, true) { d, di, up ->
+                                    donorDivision = d.takeUnless { it == "সব" } ?: ""
+                                    donorDistrict = di.takeUnless { it == "সব" } ?: ""
+                                    donorUpazila = up.takeUnless { it == "সব" } ?: ""
+                                }
+                                Dropdown("রক্তদানের প্রাপ্যতা", donorAvailability,
+                                    listOf("রক্তদানে প্রস্তুত", "এই মুহূর্তে অনুপলব্ধ"), "সব অবস্থা") {
+                                    donorAvailability = when (it) {
+                                        "রক্তদানে প্রস্তুত" -> "1"
+                                        "এই মুহূর্তে অনুপলব্ধ" -> "0"
+                                        else -> ""
+                                    }
+                                }
+                                Dropdown("যাচাইকরণ", donorVerification,
+                                    listOf("যাচাইকৃত", "যাচাই বাকি"), "সব") {
+                                    donorVerification = when (it) {
+                                        "যাচাইকৃত" -> "1"
+                                        "যাচাই বাকি" -> "0"
+                                        else -> ""
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        val f = linkedMapOf<String, String>()
+                                        if (donorSearch.isNotBlank()) f["search"] = donorSearch.trim()
+                                        if (donorBloodGroup.isNotBlank()) f["blood_group"] = donorBloodGroup
+                                        if (donorDivision.isNotBlank()) f["division"] = donorDivision
+                                        if (donorDistrict.isNotBlank()) f["district"] = donorDistrict
+                                        if (donorUpazila.isNotBlank()) f["upazila"] = donorUpazila
+                                        if (donorAvailability.isNotBlank()) f["availability"] = donorAvailability
+                                        if (donorVerification.isNotBlank()) f["verification"] = donorVerification
+                                        loader.applyParamsAndRefresh(f)
+                                    }, modifier = Modifier.weight(1f)) { Text("Search") }
+                                    OutlinedButton(onClick = {
+                                        donorSearch = ""; donorBloodGroup = ""; donorDivision = ""
+                                        donorDistrict = ""; donorUpazila = ""; donorAvailability = ""
+                                        donorVerification = ""
+                                        loader.applyParamsAndRefresh(emptyMap())
+                                    }, modifier = Modifier.weight(1f)) { Text("Clear") }
+                                }
+                            }
+                        }
+                        loader.stats?.let { st ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatCard("মোট ডোনার", st.optString("total", "0"), Modifier.weight(1f)) {}
+                                StatCard("যাচাইকৃত", st.optString("verified", "0"), Modifier.weight(1f)) {}
+                                StatCard("প্রস্তুত", st.optString("available", "0"), Modifier.weight(1f)) {}
+                            }
+                            Text("ফিল্টারে পাওয়া গেছে: ${st.optString("filtered", loader.totalCount.toString())} জন",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }) else null
+            ) { r ->
                 val id = r.optInt("id")
                 val openable = kind in setOf("donors", "requests", "volunteers", "campaigns", "messages")
                 Card(Modifier.fillMaxWidth().then(if (openable) Modifier.clickableCard { onOpen("a_${kind.dropLast(1)}/$id") } else Modifier)) {
@@ -113,7 +201,24 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                     Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 13.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Tag(if (r.flag("verified")) "যাচাইকৃত" else "যাচাই বাকি", statusColor(if (r.flag("verified")) "approved" else "pending"))
-                                        if (!r.flag("available")) Tag("অপ্রস্তুত", MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Tag(if (r.flag("available")) "রক্তদানে প্রস্তুত" else "অপ্রস্তুত", statusColor(if (r.flag("available")) "approved" else "pending"))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        TextButton(onClick = { onOpen("a_donor/$id") }) { Text("View") }
+                                        TextButton(onClick = { onOpen("a_donor_form/$id") }) { Text("Edit") }
+                                        TextButton(onClick = {
+                                            scope.runAction(ctx, "admin_donor_set_flags",
+                                                JSONObject().put("id", id).put("field", "verified")
+                                                    .put("value", if (r.flag("verified")) 0 else 1)
+                                            ) { loader.refresh() }
+                                        }) { Text(if (r.flag("verified")) "Unverify" else "Verify") }
+                                        TextButton(onClick = {
+                                            scope.runAction(ctx, "admin_donor_set_flags",
+                                                JSONObject().put("id", id).put("field", "available")
+                                                    .put("value", if (r.flag("available")) 0 else 1)
+                                            ) { loader.refresh() }
+                                        }) { Text(if (r.flag("available")) "Unavailable" else "Available") }
+                                        TextButton(onClick = { donorDeleteId = id }) { Text("Delete", color = Red) }
                                     }
                                 }
                             }
@@ -181,6 +286,17 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
         { id, n -> galleryAct(id, "reject", n) }, { id -> galleryAct(id, "delete", "") },
         { scope.runAction(ctx, "admin_gallery_action", JSONObject().put("action", "approve_all")) { loader.refresh() } },
         { rejectId = null; deleteId = null; confirmAll = false })
+    if (donorDeleteId != null) ConfirmDialog(
+        "ডোনার মুছবেন?",
+        "ডোনার প্রোফাইল মুছে যাবে; মূল ইউজার অ্যাকাউন্ট অক্ষত থাকবে।",
+        {
+            scope.runAction(ctx, "admin_donor_delete", JSONObject().put("id", donorDeleteId)) {
+                donorDeleteId = null
+                loader.refresh()
+            }
+        },
+        { donorDeleteId = null }
+    )
 }
 
 @Composable

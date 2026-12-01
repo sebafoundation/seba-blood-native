@@ -65,6 +65,25 @@ object Api {
     suspend fun post(action: String, body: JSONObject = JSONObject(), auth: Boolean = false) =
         call("POST", action, emptyMap(), body, auth)
 
+
+    /** Authenticated binary download for backup ZIP files. */
+    suspend fun downloadBytes(action: String, params: Map<String, String> = emptyMap(), auth: Boolean = true): ByteArray =
+        withContext(Dispatchers.IO) {
+            val url = ENDPOINT.toHttpUrl().newBuilder().addQueryParameter("action", action)
+            params.forEach { (k, v) -> url.addQueryParameter(k, v) }
+            val rb = Request.Builder().url(url.build())
+            if (auth) Session.token?.let { rb.header("Authorization", "Bearer $it") }
+            try {
+                client.newCall(rb.get().build()).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        val message = resp.body?.string()?.let { runCatching { JSONObject(it).optString("message") }.getOrNull() }.orEmpty()
+                        throw ApiException(resp.code, message.ifBlank { "ফাইল ডাউনলোড করা যায়নি।" })
+                    }
+                    resp.body?.bytes() ?: throw ApiException(resp.code, "ডাউনলোড ফাইল খালি।")
+                }
+            } catch (e: IOException) { throw ApiException(0, "ইন্টারনেট সংযোগ পাওয়া যায়নি।") }
+        }
+
     private suspend fun call(method: String, action: String, params: Map<String, String>, body: JSONObject?, auth: Boolean): JSONObject =
         withContext(Dispatchers.IO) {
             val url = ENDPOINT.toHttpUrl().newBuilder().addQueryParameter("action", action)
