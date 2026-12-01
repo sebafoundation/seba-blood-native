@@ -50,13 +50,25 @@ fun AdminHome(go: (String) -> Unit) {
             MenuItem("যোগাযোগের বার্তা") { go("a_list/messages") }
             MenuItem("গ্যালারি") { go("a_list/gallery") }
             MenuItem("ক্যাম্পেইন নিবন্ধন") { go("a_regs/0") }
+            MenuItem("Bulk Campaign Email") { go("a_bulk_email") }
             MenuItem("ডিজিটাল আইডি কার্ড") { go("a_idcards") }
             MenuItem("সার্টিফিকেট") { go("a_certs") }
             MenuItem("রক্তদানের রিপোর্ট (অনুমোদন)") { go("a_donreports") }
             MenuItem("রিপোর্ট") { go("a_reports") }
             if (Session.isSuper) MenuItem("ভিজিটর রিপোর্ট") { go("a_visitors") }
             MenuItem("ডিজিটাল স্বাক্ষর (আইডি কার্ড/সার্টিফিকেট)") { go("a_signature") }
-            if (Session.isSuper) { MenuItem("ওয়েবসাইট সেটিংস") { go("a_settings") }; MenuItem("SMS টেমপ্লেট") { go("a_smstpl") }; MenuItem("SMS ড্যাশবোর্ড") { go("a_smsdash") } }
+            MenuItem("ইউজার ম্যানেজমেন্ট") { go("a_users") }
+            if (Session.isSuper) {
+                MenuItem("অ্যাডমিন ম্যানেজমেন্ট") { go("a_admins") }
+                MenuItem("ওয়েবসাইট সেটিংস") { go("a_settings") }
+                MenuItem("SMS টেমপ্লেট") { go("a_smstpl") }
+                MenuItem("SMS ড্যাশবোর্ড") { go("a_smsdash") }
+                MenuItem("SMS Settings ও Provider") { go("a_sms_settings") }
+                MenuItem("নিরাপত্তা ও ইমেইল ব্যবস্থাপনা") { go("a_security") }
+                MenuItem("Backup Management") { go("a_backup") }
+            }
+            MenuItem("Bulk Campaign SMS") { go("a_sms_broadcast") }
+            MenuItem("Emergency SMS Matching") { go("a_emergency_sms") }
             MenuItem("আমার প্রোফাইল ও পাসওয়ার্ড") { go("a_profile") }
         }
     }

@@ -8,10 +8,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
-private val PUBLIC_ROUTES = setOf("home", "login", "applicant_login", "campaign/{id}", "blood_request", "register", "forgot", "donation")
+private val PUBLIC_ROUTES = setOf("home", "login", "applicant_login", "campaign/{id}", "blood_request", "register", "forgot", "donation", "password_reset/{token}")
 
 @Composable
-fun AppNav() {
+fun AppNav(initialResetToken: String? = null) {
     val nav = rememberNavController()
     val token = Session.token
 
@@ -28,7 +28,8 @@ fun AppNav() {
     val back: () -> Unit = { nav.popBackStack() }
     val go: (String) -> Unit = { nav.navigate(it) }
 
-    NavHost(nav, startDestination = "home") {
+    val start = if (!initialResetToken.isNullOrBlank()) "password_reset/$initialResetToken" else "home"
+    NavHost(nav, startDestination = start) {
         composable("home") {
             HomeScreen(
                 onAccount = { if (Session.token == null) nav.navigate("login") else nav.navigate("account") },
@@ -49,6 +50,10 @@ fun AppNav() {
         composable("blood_request") { BloodRequestScreen(back) }
         composable("register") { RegisterScreen(back) { nav.navigate("account") { popUpTo("home") } } }
         composable("forgot") { ForgotPasswordScreen(back) }
+        composable("password_reset/{token}", listOf(navArgument("token") { type = NavType.StringType })) { entry ->
+            val resetToken = entry.arguments?.getString("token").orEmpty()
+            ResetPasswordScreen(resetToken, back) { nav.navigate("login") { popUpTo("home") { inclusive = true } } }
+        }
         composable("donation") { DonationScreen(back) }
         composable("applicant_login") { ApplicantLoginScreen(back) { nav.navigate("account") { popUpTo("applicant_login") { inclusive = true } } } }
 
@@ -86,9 +91,22 @@ fun AppNav() {
         composable("a_request_form") { AdminRequestFormScreen(back) }
         composable("a_donreports") { AdminDonationReportsScreen(back) }
         composable("a_settings") { AdminSettingsScreen(back) }
+        composable("a_users") { AdminUsersScreen(back) }
+        composable("a_admins") { AdminAdminsScreen(back) { nav.navigate("a_permissions/$it") } }
+        composable("a_permissions/{id}", idArg) { AdminPermissionsScreen(it.arguments?.getInt("id") ?: 0, back) }
         composable("a_signature") { AdminSignatureScreen(back) }
         composable("a_smstpl") { AdminSmsTemplatesScreen(back) }
         composable("a_smsdash") { AdminSmsDashboardScreen(back) }
+        composable("a_sms_settings") { AdminSmsSettingsNative(back) }
+        composable("a_sms_broadcast") { AdminSmsBroadcastNative(back) }
+        composable("a_emergency_sms") { AdminEmergencySmsNative(back) }
+        composable("a_security") { AdminSecurityHub(back, go) }
+        composable("a_backup") { AdminBackupScreen(back) }
+        composable("a_security_sessions") { AdminSecuritySessionsScreen(back) }
+        composable("a_activity_logs") { AdminActivityLogsScreen(back) }
+        composable("a_email_center") { AdminEmailCenterScreen(back) }
+        composable("a_bulk_email") { AdminBulkEmailCampaignScreen(back) }
+        composable("a_email_settings") { AdminEmailSettingsScreen(back) }
         composable("a_profile") { AdminProfileScreen(back) { nav.navigate("pw_change") } }
         composable("a_campaign/{id}", idArg) { e -> val cid = e.arguments?.getInt("id") ?: 0; AdminCampaignDetail(cid, back, { nav.navigate("a_regs/$cid") }, { nav.navigate("a_campaign_form/$cid") }) }
         composable("a_campaign_form/{id}", idArg) { AdminCampaignFormScreen(it.arguments?.getInt("id") ?: 0, back) }

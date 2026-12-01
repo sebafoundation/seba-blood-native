@@ -10,6 +10,9 @@ class MainActivity : ComponentActivity() {
         Session.init(applicationContext)
         UiPreferences.init(applicationContext)
         Locations.load(applicationContext)
-        setContent { SebaTheme { AppNav() } }
+        val resetToken = intent?.data?.takeIf {
+            it.scheme == "https" && it.host == "blood.sebafoundation.com" && it.path == "/reset-password.php"
+        }?.getQueryParameter("token")
+        setContent { SebaTheme { AppNav(initialResetToken = resetToken) } }
     }
 }

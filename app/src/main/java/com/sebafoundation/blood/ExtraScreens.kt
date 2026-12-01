@@ -231,3 +231,53 @@ fun AssignDonorDialog(requestId: Int, onClose: () -> Unit, onDone: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text("বন্ধ") } }
     )
 }
+
+
+@Composable
+fun ResetPasswordScreen(token: String, onBack: () -> Unit, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf<String?>(null) }
+
+    Screen("নতুন পাসওয়ার্ড সেট করুন", onBack) { pad ->
+        Column(
+            Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("ইমেইলের নিরাপদ রিসেট লিংক থেকে পাওয়া Token ব্যবহার করে নতুন পাসওয়ার্ড সেট করুন। লিংকটি একবারই ব্যবহার করা যাবে এবং ৩০ মিনিট পর মেয়াদ শেষ হবে।")
+            Field("নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)", password, { password = it }, password = true)
+            Field("নতুন পাসওয়ার্ড আবার লিখুন", confirm, { confirm = it }, password = true)
+            error?.let { Text(it, color = Red) }
+            success?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            Button(
+                enabled = !busy && success == null && token.matches(Regex("[a-fA-F0-9]{64}")) && password.length >= 8 && confirm.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val result = Api.post(
+                                "password_reset_complete",
+                                JSONObject()
+                                    .put("token", token.lowercase())
+                                    .put("password", password)
+                                    .put("password_confirm", confirm)
+                            )
+                            success = result.optString("message", "পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে।")
+                        } catch (e: Exception) {
+                            error = e.message ?: "পাসওয়ার্ড পরিবর্তন করা যায়নি।"
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "পরিবর্তন হচ্ছে…" else "পাসওয়ার্ড পরিবর্তন করুন") }
+            if (success != null) {
+                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("লগইন করুন") }
+            }
+        }
+    }
+}
