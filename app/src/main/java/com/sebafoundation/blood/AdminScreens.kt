@@ -86,6 +86,7 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
     val loader = rememberLoader(action, auth = true)
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var rejectId by remember { mutableStateOf<Int?>(null) }; var deleteId by remember { mutableStateOf<Int?>(null) }
+    var donorDeleteId by remember { mutableStateOf<Int?>(null) }
     var confirmAll by remember { mutableStateOf(false) }; var uploading by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
@@ -125,7 +126,24 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
                                     Text("${r.str("phone")} • ${r.str("upazila")}, ${r.str("district")}", fontSize = 13.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Tag(if (r.flag("verified")) "যাচাইকৃত" else "যাচাই বাকি", statusColor(if (r.flag("verified")) "approved" else "pending"))
-                                        if (!r.flag("available")) Tag("অপ্রস্তুত", MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Tag(if (r.flag("available")) "রক্তদানে প্রস্তুত" else "অপ্রস্তুত", statusColor(if (r.flag("available")) "approved" else "pending"))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        TextButton(onClick = { onOpen("a_donor/$id") }) { Text("View") }
+                                        TextButton(onClick = { onOpen("a_donor_form/$id") }) { Text("Edit") }
+                                        TextButton(onClick = {
+                                            scope.runAction(ctx, "admin_donor_set_flags",
+                                                JSONObject().put("id", id).put("field", "verified")
+                                                    .put("value", if (r.flag("verified")) 0 else 1)
+                                            ) { loader.refresh() }
+                                        }) { Text(if (r.flag("verified")) "Unverify" else "Verify") }
+                                        TextButton(onClick = {
+                                            scope.runAction(ctx, "admin_donor_set_flags",
+                                                JSONObject().put("id", id).put("field", "available")
+                                                    .put("value", if (r.flag("available")) 0 else 1)
+                                            ) { loader.refresh() }
+                                        }) { Text(if (r.flag("available")) "Unavailable" else "Available") }
+                                        TextButton(onClick = { donorDeleteId = id }) { Text("Delete", color = Red) }
                                     }
                                 }
                             }
@@ -193,6 +211,17 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
         { id, n -> galleryAct(id, "reject", n) }, { id -> galleryAct(id, "delete", "") },
         { scope.runAction(ctx, "admin_gallery_action", JSONObject().put("action", "approve_all")) { loader.refresh() } },
         { rejectId = null; deleteId = null; confirmAll = false })
+    if (donorDeleteId != null) ConfirmDialog(
+        "ডোনার মুছবেন?",
+        "ডোনার প্রোফাইল মুছে যাবে; মূল ইউজার অ্যাকাউন্ট অক্ষত থাকবে।",
+        {
+            scope.runAction(ctx, "admin_donor_delete", JSONObject().put("id", donorDeleteId)) {
+                donorDeleteId = null
+                loader.refresh()
+            }
+        },
+        { donorDeleteId = null }
+    )
 }
 
 @Composable
