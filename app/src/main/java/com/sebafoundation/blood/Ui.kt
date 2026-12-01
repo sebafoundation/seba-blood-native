@@ -394,17 +394,26 @@ fun ConfirmDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss:
 // ---------- ডেটা লোডিং ----------
 
 class PagedLoader(
-    private val action: String, private val params: Map<String, String>,
+    private val action: String, initialParams: Map<String, String>,
     private val auth: Boolean, private val scope: CoroutineScope, private val limit: Int = 20
 ) {
+    private var params: Map<String, String> = initialParams.toMap()
+
+    /** Apply new filters and immediately discard/reload the previous result set. */
+    fun applyParamsAndRefresh(newParams: Map<String, String>) {
+        params = newParams.toMap()
+        refresh()
+    }
     var items by mutableStateOf<List<JSONObject>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var endReached by mutableStateOf(false); private set
+    var stats by mutableStateOf<JSONObject?>(null); private set
+    var totalCount by mutableIntStateOf(-1); private set
     private var page = 1
     private var gen = 0
 
-    fun refresh() { gen++; page = 1; endReached = false; items = emptyList(); loading = false; error = null; loadMore() }
+    fun refresh() { gen++; page = 1; endReached = false; items = emptyList(); loading = false; error = null; stats = null; totalCount = -1; loadMore() }
 
     fun loadMore() {
         if (loading || endReached) return
@@ -415,6 +424,8 @@ class PagedLoader(
                 val r = Api.get(action, params + mapOf("page" to page.toString(), "limit" to limit.toString()), auth)
                 if (g != gen) return@launch
                 val d = r.optJSONArray("data").objs()
+                r.optJSONObject("stats")?.let { stats = it }
+                r.optJSONObject("pagination")?.let { totalCount = it.optInt("total", totalCount) }
                 items = items + d; endReached = d.size < limit; page++
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { if (g == gen) error = e.message ?: "ত্রুটি হয়েছে" }

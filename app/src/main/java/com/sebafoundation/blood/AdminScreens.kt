@@ -83,6 +83,15 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
     )[kind] ?: "admin_donors_list"
     val title = mapOf("donors" to "ডোনার", "requests" to "রক্তের আবেদন", "volunteers" to "ভলান্টিয়ার", "campaigns" to "ক্যাম্পেইন",
         "donations" to "অনুদান", "messages" to "বার্তা", "gallery" to "গ্যালারি")[kind] ?: ""
+    var donorSearch by remember(kind) { mutableStateOf("") }
+    var donorBloodGroup by remember(kind) { mutableStateOf("") }
+    var donorDivision by remember(kind) { mutableStateOf("") }
+    var donorDistrict by remember(kind) { mutableStateOf("") }
+    var donorUpazila by remember(kind) { mutableStateOf("") }
+    var donorAvailability by remember(kind) { mutableStateOf("") }
+    var donorVerification by remember(kind) { mutableStateOf("") }
+    // Donor search keeps one loader instance; Search/Clear explicitly replace its
+    // query parameters and reload, so the old list cannot remain on screen.
     val loader = rememberLoader(action, auth = true)
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var rejectId by remember { mutableStateOf<Int?>(null) }; var deleteId by remember { mutableStateOf<Int?>(null) }
@@ -113,7 +122,73 @@ fun AdminListScreen(kind: String, onBack: () -> Unit, onOpen: (String) -> Unit) 
         TextButton(onClick = { loader.refresh() }) { Text("রিফ্রেশ", color = Color.White) }
     }) { pad ->
         Box(Modifier.padding(pad)) {
-            PagedList(loader) { r ->
+            PagedList(
+                loader,
+                header = if (kind == "donors") ({
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SectionTitle("ডোনার Search & Filter")
+                                Field("নাম / মোবাইল / ইমেইল", donorSearch, { donorSearch = it })
+                                Dropdown("রক্তের গ্রুপ", donorBloodGroup,
+                                    listOf("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"), "সব গ্রুপ") {
+                                    donorBloodGroup = it
+                                }
+                                LocationPicker(donorDivision, donorDistrict, donorUpazila, true) { d, di, up ->
+                                    donorDivision = d.takeUnless { it == "সব" } ?: ""
+                                    donorDistrict = di.takeUnless { it == "সব" } ?: ""
+                                    donorUpazila = up.takeUnless { it == "সব" } ?: ""
+                                }
+                                Dropdown("রক্তদানের প্রাপ্যতা", donorAvailability,
+                                    listOf("রক্তদানে প্রস্তুত", "এই মুহূর্তে অনুপলব্ধ"), "সব অবস্থা") {
+                                    donorAvailability = when (it) {
+                                        "রক্তদানে প্রস্তুত" -> "1"
+                                        "এই মুহূর্তে অনুপলব্ধ" -> "0"
+                                        else -> ""
+                                    }
+                                }
+                                Dropdown("যাচাইকরণ", donorVerification,
+                                    listOf("যাচাইকৃত", "যাচাই বাকি"), "সব") {
+                                    donorVerification = when (it) {
+                                        "যাচাইকৃত" -> "1"
+                                        "যাচাই বাকি" -> "0"
+                                        else -> ""
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        val f = linkedMapOf<String, String>()
+                                        if (donorSearch.isNotBlank()) f["search"] = donorSearch.trim()
+                                        if (donorBloodGroup.isNotBlank()) f["blood_group"] = donorBloodGroup
+                                        if (donorDivision.isNotBlank()) f["division"] = donorDivision
+                                        if (donorDistrict.isNotBlank()) f["district"] = donorDistrict
+                                        if (donorUpazila.isNotBlank()) f["upazila"] = donorUpazila
+                                        if (donorAvailability.isNotBlank()) f["availability"] = donorAvailability
+                                        if (donorVerification.isNotBlank()) f["verification"] = donorVerification
+                                        loader.applyParamsAndRefresh(f)
+                                    }, modifier = Modifier.weight(1f)) { Text("Search") }
+                                    OutlinedButton(onClick = {
+                                        donorSearch = ""; donorBloodGroup = ""; donorDivision = ""
+                                        donorDistrict = ""; donorUpazila = ""; donorAvailability = ""
+                                        donorVerification = ""
+                                        loader.applyParamsAndRefresh(emptyMap())
+                                    }, modifier = Modifier.weight(1f)) { Text("Clear") }
+                                }
+                            }
+                        }
+                        loader.stats?.let { st ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatCard("মোট ডোনার", st.optString("total", "0"), Modifier.weight(1f)) {}
+                                StatCard("যাচাইকৃত", st.optString("verified", "0"), Modifier.weight(1f)) {}
+                                StatCard("প্রস্তুত", st.optString("available", "0"), Modifier.weight(1f)) {}
+                            }
+                            Text("ফিল্টারে পাওয়া গেছে: ${st.optString("filtered", loader.totalCount.toString())} জন",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }) else null
+            ) { r ->
                 val id = r.optInt("id")
                 val openable = kind in setOf("donors", "requests", "volunteers", "campaigns", "messages")
                 Card(Modifier.fillMaxWidth().then(if (openable) Modifier.clickableCard { onOpen("a_${kind.dropLast(1)}/$id") } else Modifier)) {
